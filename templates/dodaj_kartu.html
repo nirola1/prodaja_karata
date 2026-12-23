@@ -12,7 +12,7 @@
 
 <form method="post"
       action="{{ url_for('dodaj_kartu', sifra=dogadjaj.sifra_dogadjaja) }}">
-
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Sedište:</label>
 
     <select name="sediste" required>

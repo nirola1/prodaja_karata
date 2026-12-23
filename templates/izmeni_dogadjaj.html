@@ -10,6 +10,8 @@
 
 <form method="post" action="{{ url_for('izmeni_dogadjaj', sifra=dogadjaj.sifra_dogadjaja) }}">
 
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
     <label>Naziv:</label>
     <input type="text" name="naziv"
            value="{{ dogadjaj.naziv_dogadjaja }}" required>

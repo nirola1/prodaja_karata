@@ -18,6 +18,7 @@
    <a href="{{ url_for('izmeni_dogadjaj', sifra=dogadjaj.sifra_dogadjaja) }}">Izmeni događaj</a>
    <form method="post"
          action="{{ url_for('obrisi_dogadjaj', sifra=dogadjaj.sifra_dogadjaja) }}">
+         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
        <button type="submit">Obriši događaj</button>
    </form>

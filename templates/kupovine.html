@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Pregled kupovina{% endblock %}
+{% block content %}
+
+<h2>Realizovane kupovine</h2>
+
+{% if kupovine %}
+
+<table border="1">
+
+    <tr>
+        <th>Šifra kupovine</th>
+        <th>Kupac</th>
+        <th>Događaj</th>
+        <th>Šifra karte</th>
+        <th>Cena</th>
+        <th>Način plaćanja</th>
+        <th>Datum kupovine</th>
+    </tr>
+
+    {% for kupovina, kupac, karta, dogadjaj, placanje in kupovine %}
+
+        <tr>
+            <td>{{ kupovina.sifra_kupovine }}</td>
+            <td>{{ kupac.ime }} {{ kupac.prezime }}</td>
+            <td>{{ dogadjaj.naziv_dogadjaja }}</td>
+            <td>{{ karta.sifra_karte }}</td>
+            <td>{{ karta.cena_karte }} RSD</td>
+            <td>{{ placanje.naziv_nacina_placanja }}</td>
+            <td>{{ kupovina.datum_kupovine }}</td>
+        </tr>
+
+    {% endfor %}
+
+</table>
+{% else %}
+
+    <p>Nema realizovanih kupovina.</p>
+
+{% endif %}
+{% endblock %}

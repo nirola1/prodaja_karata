@@ -1,11 +1,14 @@
 from flask import Flask, render_template, request, redirect, url_for
 from sqlalchemy import URL
-from config import password
+from config import password, secret_key
 from models import db, KategorijaDogadjaja, MestoOdrzavanja, Organizator, StatusDogadjaja, Dogadjaj, Sediste, TipKarte, StatusKarte, Karta, Kupac, NacinPlacanja, Kupovina
 from datetime import datetime, date
+from flask_wtf.csrf import CSRFProtect
 
 app=Flask(__name__)
 
+app.config["SECRET_KEY"]=secret_key
+csrf=CSRFProtect(app)
 app.config["SQLALCHEMY_DATABASE_URI"]=URL.create(
     "mysql+pymysql",
     username="karte_app",
@@ -591,4 +594,29 @@ def dodaj_kartu(sifra):
         sedista=sedista,
         tipovi=tipovi,
         greska=greska
+    )
+
+@app.route("/kupovine")
+def pregled_kupovina():
+
+    upit=db.select(
+        Kupovina, Kupac, Karta, Dogadjaj, NacinPlacanja
+    ).join(
+        Kupac, Kupovina.sifra_kupca==Kupac.sifra_kupca
+    ).join(
+        Karta, Kupovina.sifra_karte==Karta.sifra_karte
+    ).join(
+        Dogadjaj, Karta.sifra_dogadjaja==Dogadjaj.sifra_dogadjaja
+    ).join(
+        NacinPlacanja,
+        Kupovina.sifra_nacina_placanja==NacinPlacanja.sifra_nacina_placanja
+    ).order_by(
+        Kupovina.datum_kupovine.desc()
+    )
+
+    kupovine=db.session.execute(upit).all()
+
+    return render_template(
+        "kupovine.html",
+        kupovine=kupovine
     )
