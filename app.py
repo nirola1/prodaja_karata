@@ -4,7 +4,7 @@ from config import password, secret_key
 from models import db, KategorijaDogadjaja, MestoOdrzavanja, Organizator, StatusDogadjaja, Dogadjaj, Sediste, TipKarte, StatusKarte, Karta, Kupac, NacinPlacanja, Kupovina
 from datetime import datetime, date
 from flask_wtf.csrf import CSRFProtect
-
+from sqlalchemy.exc import SQLAlchemyError
 app=Flask(__name__)
 
 app.config["SECRET_KEY"]=secret_key
@@ -18,6 +18,14 @@ app.config["SQLALCHEMY_DATABASE_URI"]=URL.create(
     query={"charset": "utf8mb4"}
 )
 db.init_app(app)
+
+def sacuvaj_promene():
+    try:
+        db.session.commit()
+        return True
+    except SQLAlchemyError:
+        db.session.rollback()
+        return False
 
 @app.route("/")
 def pocetna():
@@ -184,7 +192,7 @@ def primer_podaci():
                 broj=i
         ))
             
-    karte = db.session.scalars(db.select(Karta)).all()
+    karte=db.session.scalars(db.select(Karta)).all()
 
     if not karte:
         for i in range(1, 11):
@@ -213,7 +221,7 @@ def primer_podaci():
                 sifra_statusa_karte=1,
                 cena_karte=1500
         ))
-    kupci = db.session.scalars(db.select(Kupac)).all()
+    kupci=db.session.scalars(db.select(Kupac)).all()
 
     if not kupci:
         db.session.add(Kupac(
@@ -338,7 +346,8 @@ def dodaj_dogadjaj():
             )
 
             db.session.add(dogadjaj)
-            db.session.commit()
+            if not sacuvaj_promene():
+                return render_template("greska.html", poruka="Došlo je do greške prilikom čuvanja podataka."), 500
 
             return redirect(url_for("pocetna"), code=303)
 
@@ -388,7 +397,8 @@ def izmeni_dogadjaj(sifra):
             dogadjaj.sifra_kategorije=kategorija
             dogadjaj.sifra_statusa_dogadjaja=status
 
-            db.session.commit()
+            if not sacuvaj_promene():
+                return render_template("greska.html", poruka="Došlo je do greške prilikom čuvanja podataka."), 500
 
             return redirect(
                 url_for("detalji_dogadjaja", sifra=sifra),
@@ -421,14 +431,18 @@ def obrisi_dogadjaj(sifra):
         ), 409
 
     db.session.delete(dogadjaj)
-    db.session.commit()
+    if not sacuvaj_promene():
+        return render_template("greska.html", poruka="Došlo je do greške prilikom čuvanja podataka."), 500
 
     return redirect(url_for("pocetna"), code=303)
 
 @app.route("/karta/<int:sifra>/kupovina", methods=["GET", "POST"])
 def kupi_kartu(sifra):
 
-    karta=db.get_or_404(Karta, sifra)
+    if request.method == "POST":
+        karta=db.get_or_404(Karta, sifra, with_for_update=True)
+    else:
+        karta=db.get_or_404(Karta, sifra)
 
     dogadjaj=db.get_or_404(
         Dogadjaj, karta.sifra_dogadjaja
@@ -476,43 +490,38 @@ def kupi_kartu(sifra):
         elif placanje not in [n.sifra_nacina_placanja for n in nacini_placanja]:
             greska="Izaberite ispravan način plaćanja."
         else:
-            kupac=db.session.scalars(
-                db.select(Kupac).where(
-                    Kupac.email_kupca==email)
-            ).first()
+            try:
+                kupac=db.session.scalars(db.select(Kupac).where(Kupac.email_kupca == email)).first()
 
-            if kupac is None:
-                kupac=Kupac(
-                    ime=ime,
-                    prezime=prezime,
-                    email_kupca=email,
-                    telefon_kupca=telefon,
-                    datum_registracije_kupca=date.today()
+                if kupac is None:
+                    kupac=Kupac(
+                        ime=ime,
+                        prezime=prezime,
+                        email_kupca=email,
+                        telefon_kupca=telefon,
+                        datum_registracije_kupca=date.today()
+                    )
+                    db.session.add(kupac)
+                    db.session.flush()
+
+                prodata=db.session.scalars(db.select(StatusKarte).where(StatusKarte.naziv_statusa_karte == "Prodata")).one()
+
+                kupovina=Kupovina(
+                    sifra_karte=sifra,
+                    sifra_kupca=kupac.sifra_kupca,
+                    sifra_nacina_placanja=placanje,
+                    datum_kupovine=datetime.now()
                 )
 
-                db.session.add(kupac)
-                db.session.flush()
+                db.session.add(kupovina)
+                karta.sifra_statusa_karte=prodata.sifra_statusa_karte
+                db.session.commit()
 
-            prodata=db.session.scalars(
-                db.select(StatusKarte).where(
-                    StatusKarte.naziv_statusa_karte=="Prodata")
-            ).one()
+            except SQLAlchemyError:
+                db.session.rollback()
+                return render_template("greska.html", poruka="Došlo je do greške prilikom kupovine."), 500
 
-            kupovina=Kupovina(
-                sifra_karte=sifra,
-                sifra_kupca=kupac.sifra_kupca,
-                sifra_nacina_placanja=placanje,
-                datum_kupovine=datetime.now()
-            )
-            db.session.add(kupovina)
-            karta.sifra_statusa_karte=prodata.sifra_statusa_karte
-            db.session.commit()
-            return redirect(
-                url_for("detalji_dogadjaja",
-                        sifra=karta.sifra_dogadjaja
-                        ),
-                        code=303
-            )
+            return redirect(url_for("detalji_dogadjaja", sifra=karta.sifra_dogadjaja), code=303)
 
     return render_template(
         "kupovina.html",
@@ -581,7 +590,8 @@ def dodaj_kartu(sifra):
             )
 
             db.session.add(karta)
-            db.session.commit()
+            if not sacuvaj_promene():
+                return render_template("greska.html", poruka="Došlo je do greške prilikom čuvanja podataka."), 500
 
             return redirect(
                 url_for("detalji_dogadjaja", sifra=sifra),
