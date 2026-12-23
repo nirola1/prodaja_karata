@@ -245,20 +245,29 @@ def detalji_dogadjaja(sifra):
     dogadjaj=db.get_or_404(Dogadjaj, sifra)
 
     organizator=db.get_or_404(
-        Organizator, dogadjaj.sifra_organizatora
-    )
+        Organizator, dogadjaj.sifra_organizatora)
 
     mesto=db.get_or_404(
-        MestoOdrzavanja, dogadjaj.sifra_mesta
-    )
+        MestoOdrzavanja, dogadjaj.sifra_mesta)
 
     kategorija=db.get_or_404(
-        KategorijaDogadjaja, dogadjaj.sifra_kategorije
-    )
+        KategorijaDogadjaja, dogadjaj.sifra_kategorije)
 
     status=db.get_or_404(
-        StatusDogadjaja, dogadjaj.sifra_statusa_dogadjaja
+        StatusDogadjaja, dogadjaj.sifra_statusa_dogadjaja)
+
+    upit=db.select(Karta, Sediste, TipKarte).join(
+        Sediste, Karta.sifra_sedista==Sediste.sifra_sedista
+    ).join(
+        TipKarte, Karta.sifra_tipa_karte==TipKarte.sifra_tipa_karte
+    ).join(
+        StatusKarte, Karta.sifra_statusa_karte==StatusKarte.sifra_statusa_karte
+    ).where(
+        Karta.sifra_dogadjaja==sifra,
+        StatusKarte.naziv_statusa_karte=="Dostupna"
     )
+
+    karte=db.session.execute(upit).all()
 
     return render_template(
         "dogadjaj.html",
@@ -266,10 +275,9 @@ def detalji_dogadjaja(sifra):
         organizator=organizator,
         mesto=mesto,
         kategorija=kategorija,
-        status=status
+        status=status,
+        karte=karte
     )
-
-    return render_template("dogadjaj.html", dogadjaj=dogadjaj)
 
 @app.route("/dogadjaj/dodaj", methods=["GET", "POST"])
 def dodaj_dogadjaj():
@@ -413,3 +421,174 @@ def obrisi_dogadjaj(sifra):
     db.session.commit()
 
     return redirect(url_for("pocetna"), code=303)
+
+@app.route("/karta/<int:sifra>/kupovina", methods=["GET", "POST"])
+def kupi_kartu(sifra):
+
+    karta=db.get_or_404(Karta, sifra)
+
+    dogadjaj=db.get_or_404(
+        Dogadjaj, karta.sifra_dogadjaja
+    )
+
+    status=db.get_or_404(
+        StatusKarte, karta.sifra_statusa_karte
+    )
+
+    status_dogadjaja=db.get_or_404(
+        StatusDogadjaja, dogadjaj.sifra_statusa_dogadjaja
+    )
+
+    if status.naziv_statusa_karte !="Dostupna":
+        return render_template(
+            "greska.html",
+            poruka="Karta nije dostupna."
+        ), 409
+
+    if status_dogadjaja.naziv_statusa_dogadjaja !="Aktivan" or dogadjaj.vreme_pocetka<=datetime.now():
+        return render_template(
+            "greska.html",
+            poruka="Kupovina za ovaj događaj nije moguća."
+        ), 409
+
+    nacini_placanja=db.session.scalars(
+        db.select(NacinPlacanja)
+    ).all()
+
+    greska=None
+
+    if request.method=="POST":
+        ime=request.form.get("ime", "").strip()
+        prezime=request.form.get("prezime", "").strip()
+        email=request.form.get("email", "").strip().lower()
+        telefon=request.form.get("telefon", "").strip()
+        placanje=request.form.get("placanje", type=int)
+        
+        if not ime or not prezime or len(ime)>50 or len(prezime)>50:
+            greska="Unesite ispravno ime i prezime."
+        elif not email or "@" not in email or len(email)>120:
+            greska="Unesite ispravan email."
+        elif len(telefon)>30:
+            greska="Unesite ispravan telefon."
+        elif placanje not in [n.sifra_nacina_placanja for n in nacini_placanja]:
+            greska="Izaberite ispravan način plaćanja."
+        else:
+            kupac=db.session.scalars(
+                db.select(Kupac).where(
+                    Kupac.email_kupca==email)
+            ).first()
+
+            if kupac is None:
+                kupac=Kupac(
+                    ime=ime,
+                    prezime=prezime,
+                    email_kupca=email,
+                    telefon_kupca=telefon,
+                    datum_registracije_kupca=date.today()
+                )
+
+                db.session.add(kupac)
+                db.session.flush()
+
+            prodata=db.session.scalars(
+                db.select(StatusKarte).where(
+                    StatusKarte.naziv_statusa_karte=="Prodata")
+            ).one()
+
+            kupovina=Kupovina(
+                sifra_karte=sifra,
+                sifra_kupca=kupac.sifra_kupca,
+                sifra_nacina_placanja=placanje,
+                datum_kupovine=datetime.now()
+            )
+            db.session.add(kupovina)
+            karta.sifra_statusa_karte=prodata.sifra_statusa_karte
+            db.session.commit()
+            return redirect(
+                url_for("detalji_dogadjaja",
+                        sifra=karta.sifra_dogadjaja
+                        ),
+                        code=303
+            )
+
+    return render_template(
+        "kupovina.html",
+        karta=karta,
+        dogadjaj=dogadjaj,
+        nacini_placanja=nacini_placanja,
+        greska=greska
+    )
+
+@app.route("/dogadjaj/<int:sifra>/dodaj-kartu", methods=["GET", "POST"])
+def dodaj_kartu(sifra):
+
+    dogadjaj=db.get_or_404(Dogadjaj, sifra)
+
+    sedista=db.session.scalars(
+        db.select(Sediste).where(
+            Sediste.sifra_mesta==dogadjaj.sifra_mesta
+        )
+    ).all()
+
+    tipovi=db.session.scalars(
+        db.select(TipKarte)
+    ).all()
+
+    greska=None
+
+    if request.method=="POST":
+
+        sediste=request.form.get("sediste", type=int)
+        tip=request.form.get("tip", type=int)
+        cena=request.form.get("cena", type=int)
+
+        postojeca=db.session.scalars(
+            db.select(Karta).where(
+                Karta.sifra_dogadjaja==sifra,
+                Karta.sifra_sedista==sediste
+            )
+        ).first()
+
+        if sediste not in [s.sifra_sedista for s in sedista]:
+            greska="Izaberite ispravno sedište."
+
+        elif tip not in [t.sifra_tipa_karte for t in tipovi]:
+            greska="Izaberite ispravan tip karte."
+
+        elif cena is None or cena <= 0:
+            greska="Cena mora biti veća od nule."
+
+        elif postojeca is not None:
+            greska="Karta za ovo sedište već postoji."
+
+        else:
+
+            dostupna=db.session.scalars(
+                db.select(StatusKarte).where(
+                    StatusKarte.naziv_statusa_karte=="Dostupna"
+                )
+            ).one()
+
+            karta=Karta(
+                sifra_dogadjaja=sifra,
+                sifra_sedista=sediste,
+                sifra_tipa_karte=tip,
+                sifra_statusa_karte=dostupna.sifra_statusa_karte,
+                cena_karte=cena
+            )
+
+            db.session.add(karta)
+            db.session.commit()
+
+            return redirect(
+                url_for("detalji_dogadjaja", sifra=sifra),
+                code=303
+            )
+
+    return render_template(
+        "dodaj_kartu.html",
+        dogadjaj=dogadjaj,
+        sedista=sedista,
+        tipovi=tipovi,
+        greska=greska
+    )

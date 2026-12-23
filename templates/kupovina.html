@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Kupovina karte{% endblock %}
+{% block content %}
+
+<h2>Kupovina karte</h2>
+
+<p>Događaj: {{ dogadjaj.naziv_dogadjaja }}</p>
+<p>Cena: {{ karta.cena_karte }} RSD</p>
+
+{% if greska %}
+    <p>{{ greska }}</p>
+{% endif %}
+
+<form method="post"
+      action="{{ url_for('kupi_kartu', sifra=karta.sifra_karte) }}">
+
+    <label>Ime:</label>
+<input type="text" name="ime" required>
+<br><br>
+
+<label>Prezime:</label>
+<input type="text" name="prezime" required>
+<br><br>
+
+<label>Email:</label>
+<input type="email" name="email" required>
+<br><br>
+
+<label>Telefon:</label>
+<input type="tel" name="telefon">
+<br><br>
+    <br><br>
+    <label>Način plaćanja:</label>
+
+    <select name="placanje">
+        {% for n in nacini_placanja %}
+            <option value="{{ n.sifra_nacina_placanja }}">
+                {{ n.naziv_nacina_placanja }}
+            </option>
+        {% endfor %}
+    </select>
+    <br><br>
+    <button type="submit">Potvrdi kupovinu</button>
+
+</form>
+
+<a href="{{ url_for('detalji_dogadjaja', sifra=dogadjaj.sifra_dogadjaja) }}">
+    Odustani
+</a>
+
+{% endblock %}

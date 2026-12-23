@@ -22,4 +22,38 @@
        <button type="submit">Obriši događaj</button>
    </form>
    <a href="{{ url_for('pocetna')}}">Nazad na dogadjaje</a>
+   <a href="{{ url_for('dodaj_kartu', sifra=dogadjaj.sifra_dogadjaja) }}">Dodaj kartu</a>
+   <h2>Dostupne karte</h2>
+   {% if karte %}
+
+<table border="2">
+    <tr>
+        <th>Sektor</th>
+        <th>Red</th>
+        <th>Sedište</th>
+        <th>Tip karte</th>
+        <th>Cena</th>
+        <th>Kupovina</th>
+    </tr>
+
+    {% for karta, sediste, tip in karte %}
+        <tr>
+            <td>{{ sediste.sektor }}</td>
+            <td>{{ sediste.red }}</td>
+            <td>{{ sediste.broj }}</td>
+            <td>{{ tip.naziv_tipa_karte }}</td>
+            <td>{{ karta.cena_karte }} RSD</td>
+            <td>
+               <a href="{{ url_for('kupi_kartu', sifra=karta.sifra_karte)}}">Kupi kartu</a>
+            </td>
+        </tr>
+    {% endfor %}
+
+</table>
+
+{% else %}
+
+    <p>Nema dostupnih karata.</p>
+
+{% endif %}
 {% endblock%}

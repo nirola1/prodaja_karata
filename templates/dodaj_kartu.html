@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Dodavanje karte{% endblock %}
+{% block content %}
+
+<h2>Dodavanje karte</h2>
+
+<p>Događaj: {{ dogadjaj.naziv_dogadjaja }}</p>
+
+{% if greska %}
+    <p>{{ greska }}</p>
+{% endif %}
+
+<form method="post"
+      action="{{ url_for('dodaj_kartu', sifra=dogadjaj.sifra_dogadjaja) }}">
+
+    <label>Sedište:</label>
+
+    <select name="sediste" required>
+        {% for s in sedista %}
+            <option value="{{ s.sifra_sedista }}">
+                Sektor {{ s.sektor }},
+                red {{ s.red }},
+                sedište {{ s.broj }}
+            </option>
+        {% endfor %}
+    </select>
+    <br><br>
+    <label>Tip karte:</label>
+
+    <select name="tip">
+        {% for t in tipovi %}
+            <option value="{{ t.sifra_tipa_karte }}">
+                {{ t.naziv_tipa_karte }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <br><br>
+
+    <label>Cena (RSD):</label>
+    <input type="number" name="cena" min="1" required>
+    <br><br>
+    <button type="submit">Dodaj kartu</button>
+</form>
+
+<a href="{{ url_for('detalji_dogadjaja', sifra=dogadjaj.sifra_dogadjaja) }}">
+    Odustani
+</a>
+
+{% endblock %}
