@@ -30,10 +30,12 @@
 <hr>
 
     {% for dogadjaj in dogadjaji %}
+    <div class="dogadjaj">
         <h3>{{dogadjaj.naziv_dogadjaja}}</h3>
         <p>{{dogadjaj.opis}}</p>
         <p>Pocetak: {{dogadjaj.vreme_pocetka}}</p>
         <a href="{{ url_for('detalji_dogadjaja', sifra=dogadjaj.sifra_dogadjaja)}}">Detaljnije</a>
+        </div>
         <hr>
     {%else %}
         <p>Nema dogadjaja</p>   
