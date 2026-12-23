@@ -1,4 +1,4 @@
-from flask import Flask, render_template
+from flask import Flask, render_template, request, redirect, url_for
 from sqlalchemy import URL
 from config import password
 from models import db, KategorijaDogadjaja, MestoOdrzavanja, Organizator, StatusDogadjaja, Dogadjaj, Sediste, TipKarte, StatusKarte, Karta, Kupac, NacinPlacanja, Kupovina
@@ -18,7 +18,31 @@ db.init_app(app)
 
 @app.route("/")
 def pocetna():
-    return render_template("index.html")
+    pretraga=request.args.get("pretraga", "")
+    kategorija=request.args.get("kategorija", type=int)
+    upit=db.select(Dogadjaj)
+
+    if pretraga:
+        upit=upit.where(
+            Dogadjaj.naziv_dogadjaja.contains(pretraga)
+        )
+
+    if kategorija is not None:
+        upit=upit.where(
+            Dogadjaj.sifra_kategorije == kategorija
+        )
+
+    dogadjaji=db.session.scalars(upit).all()
+
+    kategorije=db.session.scalars(
+        db.select(KategorijaDogadjaja)).all()
+
+    return render_template("index.html",
+        dogadjaji=dogadjaji,
+        kategorije=kategorije,
+        pretraga=pretraga,
+        kategorija=kategorija
+    )
 
 @app.cli.command("init-db")
 def init_db():
@@ -215,3 +239,177 @@ def primer_podaci():
 
 
     db.session.commit()
+
+@app.route("/dogadjaj/<int:sifra>")
+def detalji_dogadjaja(sifra):
+    dogadjaj=db.get_or_404(Dogadjaj, sifra)
+
+    organizator=db.get_or_404(
+        Organizator, dogadjaj.sifra_organizatora
+    )
+
+    mesto=db.get_or_404(
+        MestoOdrzavanja, dogadjaj.sifra_mesta
+    )
+
+    kategorija=db.get_or_404(
+        KategorijaDogadjaja, dogadjaj.sifra_kategorije
+    )
+
+    status=db.get_or_404(
+        StatusDogadjaja, dogadjaj.sifra_statusa_dogadjaja
+    )
+
+    return render_template(
+        "dogadjaj.html",
+        dogadjaj=dogadjaj,
+        organizator=organizator,
+        mesto=mesto,
+        kategorija=kategorija,
+        status=status
+    )
+
+    return render_template("dogadjaj.html", dogadjaj=dogadjaj)
+
+@app.route("/dogadjaj/dodaj", methods=["GET", "POST"])
+def dodaj_dogadjaj():
+
+    organizatori=db.session.scalars(db.select(Organizator)).all()
+    mesta=db.session.scalars(db.select(MestoOdrzavanja)).all()
+    kategorije=db.session.scalars(db.select(KategorijaDogadjaja)).all()
+    statusi=db.session.scalars(db.select(StatusDogadjaja)).all()
+
+    greska=None
+
+    if request.method=="POST":
+        naziv=request.form.get("naziv", "").strip()
+        opis=request.form.get("opis", "")
+
+        organizator=request.form.get("organizator", type=int)
+        mesto=request.form.get("mesto", type=int)
+        kategorija=request.form.get("kategorija", type=int)
+        status=request.form.get("status", type=int)
+
+        try:
+            pocetak=datetime.fromisoformat(request.form.get("pocetak", ""))
+            zavrsetak=datetime.fromisoformat(request.form.get("zavrsetak", ""))
+        except ValueError:
+            pocetak=None
+            zavrsetak=None
+
+        if not naziv or len(naziv)>100:
+            greska="Unesite ispravan naziv događaja."
+
+        elif not pocetak or not zavrsetak:
+            greska="Unesite ispravan datum i vreme."
+
+        elif zavrsetak<=pocetak:
+            greska="Završetak mora biti posle početka."
+
+        elif (
+            organizator not in [o.sifra_organizatora for o in organizatori]
+            or mesto not in [m.sifra_mesta for m in mesta]
+            or kategorija not in [k.sifra_kategorije for k in kategorije]
+            or status not in [s.sifra_statusa_dogadjaja for s in statusi]
+        ):
+            greska="Izaberite ispravne podatke."
+
+        else:
+            dogadjaj=Dogadjaj(
+                naziv_dogadjaja=naziv,
+                opis=opis,
+                sifra_organizatora=organizator,
+                sifra_mesta=mesto,
+                sifra_kategorije=kategorija,
+                sifra_statusa_dogadjaja=status,
+                vreme_pocetka=pocetak,
+                vreme_zavrsetka=zavrsetak
+            )
+
+            db.session.add(dogadjaj)
+            db.session.commit()
+
+            return redirect(url_for("pocetna"), code=303)
+
+    return render_template(
+        "dodaj_dogadjaj.html",
+        organizatori=organizatori,
+        mesta=mesta,
+        kategorije=kategorije,
+        statusi=statusi,
+        greska=greska
+    )
+
+@app.route("/dogadjaj/<int:sifra>/izmena", methods=["GET", "POST"])
+def izmeni_dogadjaj(sifra):
+
+    dogadjaj=db.get_or_404(Dogadjaj, sifra)
+
+    kategorije=db.session.scalars(
+        db.select(KategorijaDogadjaja)
+    ).all()
+
+    statusi=db.session.scalars(
+        db.select(StatusDogadjaja)
+    ).all()
+
+    greska=None
+
+    if request.method=="POST":
+
+        naziv=request.form.get("naziv", "").strip()
+        opis=request.form.get("opis", "")
+        kategorija=request.form.get("kategorija", type=int)
+        status=request.form.get("status", type=int)
+
+        if not naziv or len(naziv)>100:
+            greska="Unesite ispravan naziv."
+
+        elif kategorija not in [k.sifra_kategorije for k in kategorije]:
+            greska="Izaberite ispravnu kategoriju."
+
+        elif status not in [s.sifra_statusa_dogadjaja for s in statusi]:
+            greska="Izaberite ispravan status."
+
+        else:
+            dogadjaj.naziv_dogadjaja=naziv
+            dogadjaj.opis=opis
+            dogadjaj.sifra_kategorije=kategorija
+            dogadjaj.sifra_statusa_dogadjaja=status
+
+            db.session.commit()
+
+            return redirect(
+                url_for("detalji_dogadjaja", sifra=sifra),
+                code=303
+            )
+
+    return render_template(
+        "izmeni_dogadjaj.html",
+        dogadjaj=dogadjaj,
+        kategorije=kategorije,
+        statusi=statusi,
+        greska=greska
+    )
+
+@app.route("/dogadjaj/<int:sifra>/brisanje", methods=["POST"])
+def obrisi_dogadjaj(sifra):
+
+    dogadjaj=db.get_or_404(Dogadjaj, sifra)
+
+    upit=db.select(Karta).where(
+        Karta.sifra_dogadjaja==sifra
+    )
+
+    karte=db.session.scalars(upit).all()
+
+    if karte:
+        return render_template(
+            "greska.html",
+            poruka="Nije moguće obrisati događaj za koji postoje karte."
+        ), 409
+
+    db.session.delete(dogadjaj)
+    db.session.commit()
+
+    return redirect(url_for("pocetna"), code=303)

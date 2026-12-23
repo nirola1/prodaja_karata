@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Izmena događaja{% endblock %}
+{% block content %}
+
+<h2>Izmena događaja</h2>
+
+{% if greska %}
+    <p>{{ greska }}</p>
+{% endif %}
+
+<form method="post" action="{{ url_for('izmeni_dogadjaj', sifra=dogadjaj.sifra_dogadjaja) }}">
+
+    <label>Naziv:</label>
+    <input type="text" name="naziv"
+           value="{{ dogadjaj.naziv_dogadjaja }}" required>
+    <br><br>
+
+    <label>Opis:</label>
+    <textarea name="opis">{{ dogadjaj.opis or '' }}</textarea>
+    <br><br>
+
+    <label>Kategorija:</label>
+    <select name="kategorija">
+        {% for k in kategorije %}
+            <option value="{{ k.sifra_kategorije }}"
+                {% if k.sifra_kategorije == dogadjaj.sifra_kategorije %}
+                    selected
+                {% endif %}>
+                {{ k.naziv_kategorije }}
+            </option>
+        {% endfor %}
+    </select>
+    <br><br>
+
+    <label>Status:</label>
+    <select name="status">
+        {% for s in statusi %}
+            <option value="{{ s.sifra_statusa_dogadjaja }}"
+                {% if s.sifra_statusa_dogadjaja == dogadjaj.sifra_statusa_dogadjaja %}
+                    selected
+                {% endif %}>
+                {{ s.naziv_statusa_dogadjaja }}
+            </option>
+        {% endfor %}
+    </select>
+    <br><br>
+
+    <button type="submit">Sačuvaj izmene</button>
+
+</form>
+
+<a href="{{ url_for('detalji_dogadjaja', sifra=dogadjaj.sifra_dogadjaja) }}">
+    Odustani
+</a>
+
+{% endblock %}

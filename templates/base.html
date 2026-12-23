@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Prodaja karata{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <h1>Prodaja karata</h1>
+
+    <nav>
+        <a href="{{ url_for('pocetna') }}">Početna</a>
+        <a href="{{url_for('dodaj_dogadjaj')}}">Dodaj dogadjaj</a>
+    </nav>
+
+    <hr>
+
+    {% block content %}
+    {% endblock %}
+
+</body>
+</html>

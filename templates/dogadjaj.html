@@ -1,0 +1,25 @@
+{%extends "base.html"%}
+
+{% block title %}{{dogadjaj.naziv_dogadjaja}}{% endblock %}
+
+{%block content%}
+
+   <h2>{{dogadjaj.naziv_dogadjaja}}</h2>
+   <p>Opis: {{dogadjaj.opis}}</p>
+   <p>Organizator: {{ organizator.naziv_organizatora }}</p>
+   <p>Mesto: {{ mesto.naziv_mesta }}</p>
+   <p>Grad: {{ mesto.grad }}</p>
+   <p>Adresa: {{ mesto.adresa }}</p>
+   <p>Kategorija: {{ kategorija.naziv_kategorije }}</p>
+   <p>Status: {{ status.naziv_statusa_dogadjaja }}</p>
+   <p>Pocetak: {{dogadjaj.vreme_pocetka}}</p>
+   <p>Zavrsetak: {{dogadjaj.vreme_zavrsetka}}</p>
+
+   <a href="{{ url_for('izmeni_dogadjaj', sifra=dogadjaj.sifra_dogadjaja) }}">Izmeni događaj</a>
+   <form method="post"
+         action="{{ url_for('obrisi_dogadjaj', sifra=dogadjaj.sifra_dogadjaja) }}">
+
+       <button type="submit">Obriši događaj</button>
+   </form>
+   <a href="{{ url_for('pocetna')}}">Nazad na dogadjaje</a>
+{% endblock%}

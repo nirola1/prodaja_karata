@@ -1,12 +1,41 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prodaja karata</title>
-</head>
-<body>
-    <h1>Prodaja karata</h1>
-    <p>Dobro dosli u sistem za prodaju karata.</p>
-</body>
-</html>
+{%extends "base.html"%}
+
+{% block title %}Dogadjaji{% endblock %}
+
+{%block content%}
+    <h2>Dogadjaji</h2>
+
+    <form method="get" action="{{ url_for('pocetna') }}">
+
+    <label>Pretraga:</label>
+    <input type="text" name="pretraga" value="{{ pretraga }}">
+    <label>Kategorija:</label>
+    <select name="kategorija">
+
+        <option value="">Sve kategorije</option>
+        {% for k in kategorije %}
+            <option value="{{ k.sifra_kategorije }}"
+                {% if kategorija == k.sifra_kategorije %}
+                    selected
+                {% endif %}>
+                {{ k.naziv_kategorije }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <button type="submit">Pretraži</button>
+    <a href="{{ url_for('pocetna') }}">Poništi filter</a>
+</form>
+
+<hr>
+
+    {% for dogadjaj in dogadjaji %}
+        <h3>{{dogadjaj.naziv_dogadjaja}}</h3>
+        <p>{{dogadjaj.opis}}</p>
+        <p>Pocetak: {{dogadjaj.vreme_pocetka}}</p>
+        <a href="{{ url_for('detalji_dogadjaja', sifra=dogadjaj.sifra_dogadjaja)}}">Detaljnije</a>
+        <hr>
+    {%else %}
+        <p>Nema dogadjaja</p>   
+    {%endfor%}    
+{%endblock%}
